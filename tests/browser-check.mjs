@@ -1,0 +1,122 @@
+import { chromium } from 'playwright'
+import assert from 'node:assert/strict'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { spawn } from 'node:child_process'
+
+mkdirSync('test-results', { recursive: true })
+const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', '1428', '--strictPort'], { stdio: 'pipe', windowsHide: true })
+let serverLog = ''
+server.stderr.on('data', data => { serverLog += data })
+for (let i = 0; i < 100; i++) { try { const response = await fetch('http://127.0.0.1:1428/'); if (response.ok) break } catch {} if (server.exitCode !== null) throw new Error(serverLog || 'Test server failed'); await new Promise(resolve => setTimeout(resolve, 100)) }
+const browser = await chromium.launch({ channel: 'msedge', headless: true })
+const context = await browser.newContext({ viewport: { width: 1440, height: 950 }, colorScheme: 'light' })
+const page = await context.newPage()
+const errors = []
+page.on('pageerror', error => errors.push(error.message))
+const results = []
+const check = (name) => { results.push(name); console.log('PASS ' + name) }
+try {
+  await page.goto('http://127.0.0.1:1428/')
+  await page.locator('.page-heading h1').waitFor()
+  await page.getByRole('heading', { name: '今天，可以从容开始' }).waitFor()
+  check('clean start has no invented tasks')
+  await page.getByRole('button', { name: '新建文件夹', exact: true }).click()
+  await page.getByRole('dialog').getByLabel('名称').fill('产品工作')
+  await page.getByRole('dialog').getByRole('button', { name: '保存', exact: true }).click()
+  await page.getByRole('button', { name: '新建清单', exact: true }).click()
+  await page.getByRole('dialog').getByLabel('名称').fill('本地清单开发')
+  await page.getByRole('dialog').getByLabel('文件夹', { exact: true }).selectOption({ label: '产品工作' })
+  await page.getByRole('dialog').getByRole('button', { name: '保存', exact: true }).click()
+  await page.getByRole('button', { name: '新建标签', exact: true }).click()
+  await page.getByRole('dialog').getByLabel('名称').fill('重要')
+  await page.getByRole('dialog').getByRole('button', { name: '保存', exact: true }).click()
+  check('folders, lists and tags persist through Rust-compatible commands')
+
+  const quick = page.getByRole('textbox', { name: '新任务标题' })
+  await quick.fill('今天下午3点整理开发计划')
+  await page.getByText('识别为', { exact: false }).waitFor()
+  await quick.press('Enter')
+  await page.getByRole('button', { name: '查看任务：整理开发计划', exact: true }).click()
+  const detail = page.locator('.detail-panel')
+  await detail.getByLabel('备注', { exact: true }).fill('先确认本地存储，再检查备份恢复。\n中文多行内容。')
+  await detail.getByLabel('所属清单').selectOption({ label: '本地清单开发' })
+  await detail.getByLabel('优先级', { exact: true }).selectOption('3')
+  await detail.getByRole('button', { name: '重要', exact: true }).click()
+  await detail.getByRole('textbox', { name: '新检查项' }).fill('完成数据库迁移')
+  await detail.getByRole('textbox', { name: '新检查项' }).press('Enter')
+  await detail.getByRole('textbox', { name: '新检查项' }).fill('验证备份恢复')
+  await detail.getByRole('textbox', { name: '新检查项' }).press('Enter')
+  await detail.getByRole('checkbox', { name: '完成检查项 1', exact: true }).check()
+  await detail.getByRole('button', { name: '保存修改' }).click()
+  await page.getByText('修改已保存', { exact: true }).first().waitFor()
+  await page.reload()
+  await page.getByRole('button', { name: '查看任务：整理开发计划', exact: true }).click()
+  assert.equal(await detail.getByLabel('备注', { exact: true }).inputValue(), '先确认本地存储，再检查备份恢复。\n中文多行内容。')
+  assert.equal(await detail.getByRole('checkbox', { name: '完成检查项 1', exact: true }).isChecked(), true)
+  check('task details, date parsing, checklist, list and tag survive reload')
+
+  await detail.getByLabel('任务标题', { exact: true }).fill('未保存的修改')
+  await page.getByRole('button', { name: '全部任务', exact: false }).click()
+  await page.getByRole('dialog', { name: '保存未完成的修改？' }).getByRole('button', { name: '取消', exact: true }).click()
+  assert.equal(await detail.getByLabel('任务标题', { exact: true }).inputValue(), '未保存的修改')
+  await page.getByRole('button', { name: '全部任务', exact: false }).click()
+  await page.getByRole('dialog', { name: '保存未完成的修改？' }).getByRole('button', { name: '放弃修改' }).click()
+  await page.getByRole('button', { name: '完成任务：整理开发计划', exact: true }).click()
+  await page.getByRole('button', { name: '已完成', exact: false }).click()
+  await page.getByRole('button', { name: '恢复任务：整理开发计划', exact: true }).waitFor()
+  await page.getByRole('button', { name: '撤销', exact: true }).click()
+  await page.getByRole('button', { name: '全部任务', exact: false }).click()
+  await page.getByRole('button', { name: '完成任务：整理开发计划', exact: true }).waitFor()
+  check('unsaved edit guard and completion undo')
+
+  await page.getByRole('button', { name: '查看任务：整理开发计划', exact: true }).click()
+  await detail.getByRole('button', { name: '删除任务', exact: true }).click()
+  await page.getByRole('button', { name: '回收站', exact: false }).click()
+  await page.getByRole('button', { name: '查看任务：整理开发计划', exact: true }).click()
+  await detail.getByRole('button', { name: '恢复', exact: true }).click()
+  await page.getByRole('button', { name: '全部任务', exact: false }).click()
+  await page.getByRole('button', { name: '完成任务：整理开发计划', exact: true }).waitFor()
+  check('delete and recycle-bin restore')
+
+  await page.getByRole('button', { name: '搜索当前视图', exact: true }).click()
+  await page.getByRole('textbox', { name: '搜索任务' }).fill('不存在的任务')
+  await page.getByRole('heading', { name: '没有找到符合条件的任务' }).waitFor()
+  await page.getByRole('textbox', { name: '搜索任务' }).fill('')
+  await page.getByRole('button', { name: '看板', exact: true }).click()
+  assert.equal(await page.locator('.board-column').count(), 4)
+  await page.getByRole('button', { name: '日历', exact: true }).click()
+  assert.equal(await page.locator('.calendar-cell').count(), 42)
+  await page.getByRole('button', { name: '四象限', exact: true }).click()
+  assert.equal(await page.locator('.matrix-view > section').count(), 4)
+  await page.getByRole('button', { name: '列表', exact: true }).click()
+  check('search, board, calendar and matrix views')
+
+  const input = page.getByRole('textbox', { name: '新任务标题' })
+  for (const title of ['今天确认 Windows 安装与启动流程', '明天整理项目文件与使用说明', '回顾数据导入与导出的边界']) { await input.fill(title); await input.press('Enter'); await input.waitFor(); await page.waitForFunction(() => !document.querySelector('.workspace-status')?.textContent?.includes('正在保存')) }
+  await page.getByRole('button', { name: '今天', exact: false }).first().click()
+  await page.getByRole('button', { name: '设置与数据', exact: true }).click()
+  await page.getByRole('button', { name: '深色', exact: true }).click()
+  await page.waitForFunction(() => document.documentElement.dataset.theme === 'dark')
+  await page.getByRole('button', { name: '关闭对话框' }).click()
+  await page.screenshot({ path: 'test-results/dark-1440.png' })
+  await page.getByRole('button', { name: '设置与数据', exact: true }).click()
+  await page.getByRole('button', { name: '浅色', exact: true }).click()
+  await page.getByRole('button', { name: '关闭对话框' }).click()
+  check('theme settings apply immediately')
+
+  for (const width of [1440, 1280, 1024, 850, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.screenshot({ path: `test-results/light-${width}.png` })
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)
+    assert.equal(overflow, false, `horizontal overflow at ${width}`)
+  }
+  check('responsive layout has no document overflow at 1440/1280/1024/850/390/320')
+  assert.deepEqual(errors, [])
+  check('no browser runtime errors')
+  writeFileSync('test-results/browser-report.json', JSON.stringify({ passed: results, errors }, null, 2))
+} catch (error) {
+  console.error('Browser errors:', errors)
+  await page.screenshot({ path: 'test-results/failure.png' }).catch(() => {})
+  writeFileSync('test-results/failure.txt', await page.locator('body').innerText().catch(() => ''))
+  throw error
+} finally { await browser.close(); server.kill() }

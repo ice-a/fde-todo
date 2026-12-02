@@ -1,0 +1,19 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "FDE Todo",
+  "version": "0.4.0",
+  "identifier": "app.fde.todo",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [{ "label": "main", "title": "FDE 清单", "width": 1280, "height": 820, "minWidth": 760, "minHeight": 560 }],
+    "security": {
+      "csp": "default-src 'self'; img-src 'self' asset: http://asset.localhost data:; style-src 'self' 'unsafe-inline'; connect-src ipc: http://ipc.localhost"
+    }
+  },
+  "bundle": { "active": true, "targets": ["nsis"], "icon": ["icons/icon.png", "icons/icon.ico", "icons/icon.icns"], "shortDescription": "本地个人任务清单", "longDescription": "基于 Rust、Tauri v2、Vue 3 和 SQLite 的本地个人待办工具", "windows": { "nsis": { "languages": ["SimpChinese", "English"], "displayLanguageSelector": true } } }
+}
