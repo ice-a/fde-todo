@@ -1,9 +1,9 @@
 [package]
 name = "fde-todo"
-version = "0.4.0"
+version = "0.4.1"
 description = "Local-first personal task manager"
 edition = "2021"
-rust-version = "1.90"
+rust-version = "1.94"
 
 [lib]
 name = "fde_todo_lib"

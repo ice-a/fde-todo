@@ -39,6 +39,21 @@ jobs:
             bundles: nsis
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+
+      - name: Verify release version
+        shell: bash
+        run: |
+          tag_version="${{ github.event.inputs.tag || github.ref_name }}"
+          tag_version="${tag_version#v}"
+          package_version=$(node -p "require('./package.json').version")
+          tauri_version=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          cargo_version=$(awk -F'"' '/^version = / { print $2; exit }' src-tauri/Cargo.toml)
+          echo "Tag: $tag_version | package: $package_version | tauri: $tauri_version | cargo: $cargo_version"
+          test "$tag_version" = "$package_version"
+          test "$tag_version" = "$tauri_version"
+          test "$tag_version" = "$cargo_version"
 
       - uses: pnpm/action-setup@v4
         with:
@@ -57,7 +72,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential curl file libssl-dev libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev libxdo-dev patchelf wget
+          sudo apt-get install -y build-essential curl file libssl-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev patchelf wget
 
       - run: pnpm install --frozen-lockfile
 
@@ -69,7 +84,8 @@ jobs:
       - name: Rename release assets
         shell: bash
         run: |
-          version=$(node -p "require('./package.json').version")
+          version="${{ github.event.inputs.tag || github.ref_name }}"
+          version="${version#v}"
           mkdir -p release-assets
           bundle="src-tauri/target/${{ matrix.target }}/release/bundle"
           if [ "${{ runner.os }}" = "Windows" ]; then

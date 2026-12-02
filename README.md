@@ -2,11 +2,11 @@
 
 基于 Rust、Tauri v2、Vue 3 和 SQLite 的本地个人待办工具。Windows 优先，核心数据不依赖服务器。
 
-当前版本为 0.4.0，新增可折叠、可拖动调宽的导航、窄窗口抽屉、全局搜索跳转，以及保留页面状态和编辑保护的新交互。完整选定范围见 [功能选择](docs/FEATURE_SELECTION.md)，实际完成情况见 [实施进度](docs/IMPLEMENTATION_STATUS.md)。番茄专注、习惯打卡已按用户要求删除。
+当前版本为 0.4.1，在 0.4.0 导航与交互基础上完善跨平台构建、发布校验和 AI 字符限制。完整选定范围见 [功能选择](docs/FEATURE_SELECTION.md)，实际完成情况见 [实施进度](docs/IMPLEMENTATION_STATUS.md)。番茄专注、习惯打卡已按用户要求删除。
 
 ## 开发运行
 
-环境：Node.js 22.12+、pnpm、Rust 1.90+、Visual Studio C++ Build Tools、Windows WebView2。
+环境：Node.js 22.12+、pnpm、Rust 1.94+、Visual Studio C++ Build Tools、Windows WebView2。
 
 ```powershell
 pnpm install

@@ -287,7 +287,7 @@ pub async fn fetch_models(config: &ClientConfig) -> Result<Vec<String>> {
     Ok(result.into_iter().collect())
 }
 pub fn parse_suggestion(action: &str, text: &str) -> Result<Suggestion> {
-    if text.len() > 200_000 {
+    if text.chars().count() > 200_000 {
         return Err("AI 生成结果过长".into());
     }
     let mut text = text.trim();
@@ -313,7 +313,7 @@ pub fn parse_suggestion(action: &str, text: &str) -> Result<Suggestion> {
             for task in &result.tasks {
                 if task.title.trim().is_empty()
                     || task.title.chars().count() > 300
-                    || task.notes.len() > 20000
+                    || task.notes.chars().count() > 20000
                 {
                     return Err("AI 生成的任务标题或备注超出范围".into());
                 }
@@ -337,7 +337,7 @@ pub fn parse_suggestion(action: &str, text: &str) -> Result<Suggestion> {
             if result
                 .notes
                 .as_ref()
-                .is_some_and(|n| !n.trim().is_empty() && n.len() <= 20000)
+                .is_some_and(|n| !n.trim().is_empty() && n.chars().count() <= 20_000)
                 && result.tasks.is_empty()
                 && result.checklist.is_empty() => {}
         _ => return Err("AI 返回结果与当前操作不匹配".into()),
@@ -346,8 +346,8 @@ pub fn parse_suggestion(action: &str, text: &str) -> Result<Suggestion> {
 }
 pub async fn assist(config: ClientConfig, input: &AssistInput) -> Result<Suggestion> {
     valid_id(&input.request_id)?;
-    if input.text.trim().is_empty() || input.text.len() > 40_000 {
-        return Err("请输入要处理的内容，最多 40,000 字节".into());
+    if input.text.trim().is_empty() || input.text.chars().count() > 40_000 {
+        return Err("请输入要处理的内容，最多 40,000 个字符".into());
     }
     if config.provider.model.is_empty() {
         return Err("请在 AI 设置中选择或填写模型 ID".into());
